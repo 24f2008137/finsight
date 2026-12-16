@@ -13,9 +13,6 @@ cp .env.example .env            # then fill in your values
 python app.py
 ```
 
-Create the MySQL database named in `DATABASE_URL` first, then open http://127.0.0.1:5000.
-`GROQ_API_KEY` is optional. Without it, the built-in analysis is used.
-
 ## Structure
 
 ```
