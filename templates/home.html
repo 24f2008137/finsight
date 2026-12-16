@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}FinSight · Know where every rupee goes{% endblock %}
+{% block body %}
+<div class="landing">
+  <header class="land-nav">
+    <a class="brand" href="/"><img src="{{ url_for('static', filename='img/logo.png') }}" alt="FinSight"></a>
+    <div class="row gap">
+      <a class="btn soft" href="/login">Sign in</a>
+      <a class="btn or" href="/register">Get started</a>
+    </div>
+  </header>
+  <main class="hero">
+    <div class="hero-copy">
+      <h1>Know where every rupee goes.</h1>
+      <p>Log a purchase in five seconds, see your month at a glance, and get plain-language advice on where to spend less, written from your own numbers.</p>
+      <div class="row gap wrap">
+        <a class="btn or lg" href="/register">Create your free account</a>
+        <a class="btn soft lg" href="/login">I already have one</a>
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="card hero-bal">
+        <div class="card-h">Total balance</div>
+        <div class="big">₹1,28,430.50</div>
+        <span class="pill good">▲ 12.4% net this month</span>
+        <div class="bar" style="--w:68%;margin-top:18px"><i></i></div>
+        <small class="mute-t">₹23,800 of ₹35,000 budget used</small>
+      </div>
+      <div class="card ai-card hero-ai">
+        <i class="sheet"></i><i class="sheet"></i>
+        <small>AI insight</small>
+        <h3>Food is 38% of your spending. Trimming it by 15% frees about ₹3,400.</h3>
+      </div>
+      <p class="sample">Sample data</p>
+    </div>
+  </main>
+</div>
+{% endblock %}

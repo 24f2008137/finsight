@@ -1,0 +1,365 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard · FinSight{% endblock %}
+
+{% block body %}
+{% macro delta(v, invert=False, text='vs last month') %}
+{% if v is none %}<span class="pill mute">New</span>
+{% else %}{% set good = (v <= 0) if invert else (v>= 0) %}
+  <span class="pill {{ 'good' if good else 'bad' }}">{{ '▲' if v >= 0 else '▼' }} {{ v|abs }}%</span>
+  {% endif %}<small class="mute-t">{{ text }}</small>
+  {% endmacro %}
+  {% macro plus() %}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+    stroke-linecap="round">
+    <path d="M12 5v14M5 12h14" />
+  </svg>{% endmacro %}
+
+  <div class="shell">
+    <div class="stage">
+
+      <header class="top">
+        <a class="brand" href="/dashboard"><img src="{{ url_for('static', filename='img/logo.png') }}"
+            alt="FinSight"></a>
+        <nav class="tabs" aria-label="Sections">
+          <button class="tab on" data-tab="overview" type="button">Overview</button>
+          <button class="tab" data-tab="transactions" type="button">Transactions</button>
+          <button class="tab" data-tab="insights" type="button">AI Insights</button>
+        </nav>
+        <div class="top-right">
+          <button class="btn-add" type="button" data-add="expense" aria-label="Add transaction">
+            <i class="plus-dot">{{ plus() }}</i><span class="txt">Add transaction</span><kbd>N</kbd>
+          </button>
+          <div class="me">
+            <span class="avatar" title="{{ user.name }}">{{ user.name[0]|upper }}</span>
+            <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="link-btn" type="submit">Log out</button>
+            </form>
+          </div>
+        </div>
+      </header>
+
+      <section class="panel" id="panel-overview">
+        <div class="hello">
+          <h1>{{ greeting }}, {{ user.name.split()[0] }}</h1>
+          <p class="mute-t">{{ today.strftime('%A, %d %B %Y') }}</p>
+        </div>
+
+        <div class="grid">
+          <div class="stack fill">
+            <article class="card balance">
+              <div class="card-h"><i class="ico">👛</i>Total balance</div>
+              <div class="big">{{ balance|money }}</div>
+              <div class="row gap wrap">
+                <span class="pill {{ 'good' if net_m >= 0 else 'bad' }}">{{ net_m|money(0) }}</span>
+                <small class="mute-t">net this month (income minus expenses)</small>
+                {% if set_aside %}<span class="pill mute">{{ set_aside|money(0) }} set aside in goals</span>{% endif %}
+              </div>
+              <div class="row gap wrap actions">
+                <button class="btn dark" type="button" data-add="expense">{{ plus() }} Add expense</button>
+                <button class="btn soft" type="button" data-add="income">{{ plus() }} Add income</button>
+                <button class="btn soft" type="button" data-goto="insights">&Ask AI</button>
+              </div>
+            </article>
+
+            <article class="card grow">
+              <div class="card-h between wrap">
+                <span><i class="ico">📊</i>Spending overview</span>
+                <details class="filter" id="ov-date">
+                  <summary class="btn soft">Filter ▾</summary>
+                  <div class="filter-pop">
+                    <label>From <input type="date" name="from"></label>
+                    <label>To <input type="date" name="to"></label>
+                    <button class="link-btn" type="button">Reset</button>
+                  </div>
+                </details>
+              </div>
+              <div class="row gap baseline">
+                <div class="mid" id="ov-total">{{ spent_m|money }}</div>
+                <small class="mute-t" id="ov-label">spent in {{ today.strftime('%B') }}</small>
+              </div>
+              <div class="chart-box"><canvas id="mainChart" aria-label="Income and expenses chart" role="img"></canvas>
+              </div>
+            </article>
+          </div>
+
+          <div class="stack">
+            <div class="pair">
+              <article class="card stat">
+                <div class="card-h"><i class="ico">⬇️</i>Income</div>
+                <div class="mid">{{ income_m|money }}</div>
+                <div>{{ delta(d_income) }}</div>
+              </article>
+              <article class="card stat">
+                <div class="card-h"><i class="ico">⬆️</i>Expenses</div>
+                <div class="mid">{{ spent_m|money }}</div>
+                <div>{{ delta(d_spent, invert=True) }}</div>
+              </article>
+            </div>
+
+            <div class="pair">
+              <article class="card">
+                <div class="card-h between"><span><i class="ico">🎯</i>Budget</span>
+                  <button class="icon-btn" type="button" id="budget-toggle" aria-label="Edit budget"
+                    title="Edit budget">✎</button>
+                </div>
+                <div class="mid">{{ budget|money(0) }}</div>
+                <div class="bar {{ 'warn' if over or used_pct >= 90 }}" style="--w: {{ used_pct }}%;"><i></i></div>
+                <p class="small">
+                  {% if over %}<b class="bad-t">{{ (-left)|money(0) }} over</b> your budget.
+                  {% else %}<b>{{ left|money(0) }}</b> left. Safe to spend <b>{{ safe_daily|money(0) }}</b> a day for {{
+                  days_left }} more day{{ 's' if days_left != 1 }}.{% endif %}
+                  {% if set_aside_m %}<br><span class="mute-t">Includes {{ set_aside_m|money(0) }} moved into goals this
+                    month.</span>{% endif %}
+                </p>
+                <form method="post" action="/settings/budget" class="inline-form" id="budget-form" hidden>
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="number" name="monthly_budget" value="{{ budget|int }}" min="1" step="any"
+                    aria-label="Monthly budget" required>
+                  <button class="btn dark sm" type="submit">Save</button>
+                </form>
+              </article>
+
+              <article class="card ai-card">
+                <i class="sheet"></i><i class="sheet"></i><i class="sheet"></i>
+                <div class="ai-card-body">
+                  <small id="ai-label">& AI insight · this month</small>
+                  <h3 id="ai-teaser">Reading your spending…</h3>
+                  <button class="btn white sm" type="button" data-goto="insights">Read full report</button>
+                </div>
+              </article>
+            </div>
+
+            <article class="card goals">
+              <div class="card-h between">
+                <span><i class="ico dark">🏦</i>My savings goals</span>
+                <button class="btn white sm" type="button" id="goal-open">{{ plus() }} Add goal</button>
+              </div>
+              {% if goals %}
+              <div class="goal-list">
+                {% for g in goals %}
+                <div class="goal">
+                  <div class="goal-main">
+                    <span class="goal-name">{{ g.name }}</span>
+                    <span class="goal-pct">{{ g.progress }}%</span>
+                    <div class="bar" style="--w: {{ g.progress }}%;"><i></i></div>
+                    <span class="goal-amt">{{ g.saved|money(0) }} <small>/ {{ g.target|money(0) }}</small></span>
+                    <button class="chev" type="button" aria-label="Manage {{ g.name }}" aria-expanded="false">⌄</button>
+                  </div>
+                  <div class="goal-more" hidden>
+                    {% if g.saved >= g.target %}<span class="done">Goal reached 🎉</span>
+                    {% else %}
+                    <form method="post" action="/goal/{{ g.id }}/contribute" class="inline-form">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="number" name="amount" placeholder="Add savings (₹)" min="1" step="any"
+                        aria-label="Amount to add" required>
+                      <button class="btn or sm" type="submit">Add</button>
+                    </form>{% endif %}
+                    {% if g.deadline %}<small class="dim">Target date {{ g.deadline.strftime('%d %b %Y') }}</small>{%
+                    endif %}
+                    <form method="post" action="/goal/{{ g.id }}/delete" data-confirm="Remove this goal?">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="link-btn light" type="submit">Remove goal</button>
+                    </form>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <div class="empty dark">
+                <p>Saving for something? Create a goal and track it here.</p>
+              </div>
+              {% endif %}
+            </article>
+          </div>
+        </div>
+
+        <article class="card where">
+          <div class="card-h between wrap">
+            <span><i class="ico">🧾</i>Where it went <span class="mute-t" id="wh-label">this month</span></span>
+          </div>
+          <div class="where-grid" id="wh-grid">
+            <div class="pie-box">
+              <canvas id="pie3d" aria-label="3D pie chart of spending by category" role="img"></canvas>
+              <div class="pie-tip" id="pie-tip" hidden></div>
+              <div class="pie-total"><small class="mute-t">Total spent</small><b id="wh-total">₹0</b></div>
+            </div>
+            <ul class="legend rich" id="legend"></ul>
+            <div class="where-side">
+              <div class="tiles" id="wh-tiles"></div>
+              <div class="recent">
+                <div class="recent-h"><b>Recent activity</b><button class="link-btn" type="button"
+                    data-goto="transactions">View all</button></div>
+                <div id="wh-recent"></div>
+              </div>
+            </div>
+          </div>
+          <div class="empty" id="wh-empty" hidden>
+            <p>No expenses in this period.</p>
+            <button class="btn or" type="button" data-add="expense">{{ plus() }} Add an expense</button>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel" id="panel-transactions" hidden>
+        <article class="card">
+          <div class="card-h between wrap">
+            <h2 class="h2">All transactions</h2>
+            <button class="btn or" type="button" data-add="expense">{{ plus() }} Add transaction</button>
+          </div>
+          <div class="filters">
+            <input type="search" id="tx-search" placeholder="Search by name, note or category"
+              aria-label="Search transactions">
+            <select id="tx-kind" aria-label="Type">
+              <option value="">All types</option>
+              <option value="expense">Expenses</option>
+              <option value="income">Income</option>
+            </select>
+            <select id="tx-cat" aria-label="Category">
+              <option value="">All categories</option>
+              {% for c, e in expense_cats %}<option>{{ c }}</option>{% endfor %}
+              {% for c, e in income_cats if c != 'Other' %}<option>{{ c }}</option>{% endfor %}
+            </select>
+
+            <details class="filter" id="tx-date">
+              <summary class="btn soft">Filter ▾</summary>
+              <div class="filter-pop">
+                <label>From <input type="date" name="from"></label>
+                <label>To <input type="date" name="to"></label>
+                <button class="link-btn" type="button">Reset</button>
+              </div>
+            </details>
+          </div>
+          <div class="tx-sum" id="tx-sum" aria-live="polite"></div>
+          {% if txns %}
+          <div class="tx-list" id="tx-list">
+            {% for t in txns %}
+            <div class="tx" data-kind="{{ t.kind }}" data-cat="{{ t.category }}" data-date="{{ t.date.isoformat() }}"
+              data-amt="{{ t.amount }}"
+              data-q="{{ (t.title ~ ' ' ~ (t.note or '') ~ ' ' ~ t.category ~ ' ' ~ (t.payment_method or ''))|lower }}">
+              <span class="tx-ico">{{ emoji.get(t.category, '✨') }}</span>
+              <div class="tx-main"><b>{{ t.title }}</b>{% if t.note %}<small class="mute-t">{{ t.note }}</small>{% endif
+                %}</div>
+              <span class="tx-cat">{{ t.category }}</span>
+              <span class="tx-meta mute-t">{{ t.payment_method or 'Income' }}</span>
+              <span class="tx-date mute-t">{{ t.date|friendly }}</span>
+              <b class="tx-amt {{ 'in' if t.kind == 'income' }}">{{ '+' if t.kind == 'income' else '−' }}{{
+                t.amount|money }}</b>
+              <span class="tx-act">
+                <button class="icon-btn" type="button"
+                  data-edit='{{ {"id": t.id, "kind": t.kind, "title": t.title, "amount": t.amount, "date": t.date.isoformat(), "category": t.category, "payment_method": t.payment_method, "note": t.note}|tojson }}'
+                  aria-label="Edit {{ t.title }}">✎</button>
+                <form method="post" action="/transaction/{{ t.id }}/delete" data-confirm="Delete this transaction?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="icon-btn" type="submit" aria-label="Delete {{ t.title }}">🗑</button>
+                </form>
+              </span>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="empty" id="tx-none" hidden>
+            <p>No transactions match your filters.</p>
+            <button class="btn soft" type="button" id="tx-reset">Clear all filters</button>
+          </div>
+          {% else %}
+          <div class="empty">
+            <p>Nothing here yet. Your first entry takes about five seconds.</p>
+            <button class="btn or" type="button" data-add="expense">{{ plus() }} Add expense</button>
+          </div>
+          {% endif %}
+        </article>
+      </section>
+
+      <section class="panel" id="panel-insights" hidden>
+        <article class="card">
+          <div class="card-h between wrap">
+            <div>
+              <h2 class="h2">AI insights</h2>
+              <p class="mute-t small">A plain-language read of your own spending, with ways to spend less.</p>
+            </div>
+            <div class="ai-ctl">
+              <span class="mute-t small" id="ai-period">Period: this month</span>
+              <button class="btn soft sm" type="button" data-goto="overview">Change in Overview</button>
+            </div>
+          </div>
+          <div id="ai-body" aria-live="polite"></div>
+        </article>
+      </section>
+
+    </div>
+  </div>
+
+  <button class="fab" type="button" data-add="expense" aria-label="Add transaction">{{ plus()
+    }}<span>Add</span></button>
+
+  <div class="modal" id="txn-modal" hidden>
+    <div class="sheet-m" role="dialog" aria-modal="true" aria-labelledby="txn-title">
+      <div class="between">
+        <h2 class="h2" id="txn-title">Add transaction</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">✕</button>
+      </div>
+      <form method="post" action="/transaction/add" id="txn-form" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="kind" value="expense">
+        <input type="hidden" name="category" value="">
+        <div class="seg wide" id="kind-seg">
+          <button class="on" type="button" data-kind="expense">Expense</button>
+          <button type="button" data-kind="income">Income</button>
+        </div>
+        <label class="amt-wrap"><span>₹</span>
+          <input type="number" name="amount" id="amt" placeholder="0" min="0.01" step="0.01" inputmode="decimal"
+            required aria-label="Amount"></label>
+        <div class="field"><label>Category</label>
+          <div class="chips" id="chips"></div>
+        </div>
+        <div class="field"><label for="f-title">What was it for? <span class="opt">(optional)</span></label>
+          <input type="text" id="f-title" name="title" maxlength="80" placeholder="e.g. Dinner with friends">
+        </div>
+        <div class="two">
+          <div class="field"><label for="f-date">Date</label><input type="date" id="f-date" name="date" required></div>
+          <div class="field" id="method-wrap"><label for="f-method">Paid with</label>
+            <select id="f-method" name="payment_method">{% for m in methods %}<option>{{ m }}</option>{% endfor
+              %}</select>
+          </div>
+        </div>
+        <div class="field"><label for="f-note">Note <span class="opt">(optional)</span></label>
+          <input type="text" id="f-note" name="note" maxlength="200" placeholder="Anything worth remembering">
+        </div>
+        <button class="btn or lg full" type="submit" id="save-btn">Save expense</button>
+        <p class="hint">Press <kbd>N</kbd> to add from anywhere · <kbd>Esc</kbd> to close</p>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="goal-modal" hidden>
+    <div class="sheet-m small" role="dialog" aria-modal="true" aria-labelledby="goal-title">
+      <div class="between">
+        <h2 class="h2" id="goal-title">New savings goal</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">✕</button>
+      </div>
+      <form method="post" action="/goal/add">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="g-name">Goal name</label><input type="text" id="g-name" name="name"
+            maxlength="60" placeholder="e.g. Emergency fund" required></div>
+        <div class="two">
+          <div class="field"><label for="g-target">Target (₹)</label><input type="number" id="g-target" name="target"
+              min="1" step="any" required></div>
+          <div class="field"><label for="g-saved">Saved so far (₹)</label><input type="number" id="g-saved" name="saved"
+              min="0" step="any" value="0"></div>
+        </div>
+        <div class="field"><label for="g-date">Target date <span class="opt">(optional)</span></label><input type="date"
+            id="g-date" name="deadline"></div>
+        <button class="btn or lg full" type="submit">Create goal</button>
+      </form>
+    </div>
+  </div>
+  {% endblock %}
+
+  {% block scripts %}
+  <script type="application/json" id="boot">{{ boot|tojson }}</script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='pie3d.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/forms.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/dates.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/overview.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/insights.js') }}"></script>
+  {% endblock %}

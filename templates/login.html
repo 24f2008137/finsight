@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Sign in · FinSight{% endblock %}
+{% block body %}
+<div class="auth">
+  <aside class="auth-art">
+    <a class="brand" href="/"><img src="{{ url_for('static', filename='img/logo-on-dark.png') }}" alt="FinSight"></a>
+    <div>
+      <h2>Your month, at a glance.</h2>
+      <p>Pick up where you left off: your balance, budget and fresh AI tips are waiting.</p>
+    </div>
+    <i class="orb"></i>
+  </aside>
+  <main class="auth-form">
+    <a class="brand mobile-only" href="/"><img src="{{ url_for('static', filename='img/logo.png') }}" alt="FinSight"></a>
+    <form method="post" action="/login" class="form-card">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h1>Welcome back</h1>
+      <p class="mute-t">Sign in to your account.</p>
+      <div class="field"><label for="email">Email</label>
+        <input type="email" id="email" name="email" placeholder="name@example.com" autocomplete="email" required autofocus></div>
+      <div class="field"><label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="Your password" autocomplete="current-password" required></div>
+      <button class="btn or lg full" type="submit">Sign in</button>
+      <p class="mute-t center">New here? <a class="link" href="/register">Create an account</a></p>
+    </form>
+  </main>
+</div>
+{% endblock %}

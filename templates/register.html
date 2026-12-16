@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Create account · FinSight{% endblock %}
+{% block body %}
+<div class="auth">
+  <aside class="auth-art">
+    <a class="brand" href="/"><img src="{{ url_for('static', filename='img/logo-on-dark.png') }}" alt="FinSight"></a>
+    <div>
+      <h2>Set a budget. Spend with confidence.</h2>
+      <p>Tell us what you plan to spend each month. We will show how you are tracking, every day.</p>
+    </div>
+    <i class="orb"></i>
+  </aside>
+  <main class="auth-form">
+    <a class="brand mobile-only" href="/"><img src="{{ url_for('static', filename='img/logo.png') }}" alt="FinSight"></a>
+    <form method="post" action="/register" class="form-card">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h1>Create your account</h1>
+      <p class="mute-t">It takes under a minute.</p>
+      <div class="field"><label for="name">Full name</label>
+        <input type="text" id="name" name="name" placeholder="Your name" autocomplete="name" required autofocus></div>
+      <div class="field"><label for="monthly_budget">Monthly spending budget (₹)</label>
+        <input type="number" id="monthly_budget" name="monthly_budget" placeholder="35000" min="1" step="any" inputmode="decimal" required></div>
+      <div class="field"><label for="email">Email</label>
+        <input type="email" id="email" name="email" placeholder="name@example.com" autocomplete="email" required></div>
+      <div class="field"><label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="At least 6 characters" minlength="6" autocomplete="new-password" required></div>
+      <button class="btn or lg full" type="submit">Create account</button>
+      <p class="mute-t center">Already registered? <a class="link" href="/login">Sign in</a></p>
+    </form>
+  </main>
+</div>
+{% endblock %}
